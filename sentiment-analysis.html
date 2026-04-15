@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sentiment Analysis</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #07080f;
+      --surface:  #0d0f1c;
+      --border:   #1a1d30;
+      --borderHi: #252840;
+      --text:     #dde2f0;
+      --muted:    #404468;
+      --dimmed:   #7880a0;
+      --pos:      #1fd8a0;
+      --neg:      #f4516a;
+      --neu:      #f5b731;
+      --accent:   #5b73ff;
+      --accentDim:#5b73ff22;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      min-height: 100vh;
+      padding: 48px 20px 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-image:
+        radial-gradient(ellipse 60% 40% at 70% 10%, #1a0f3a30, transparent),
+        radial-gradient(ellipse 50% 30% at 20% 80%, #0a1f3a20, transparent);
+    }
+
+    /* ── HEADER ── */
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 16px; border-radius: 99px;
+      background: var(--accentDim); border: 1px solid #5b73ff44;
+      font-family: 'Space Mono', monospace; font-size: 10px;
+      letter-spacing: 0.15em; color: var(--accent);
+      margin-bottom: 20px;
+      animation: fadeUp 0.5s ease both;
+    }
+    .badge-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s infinite;
+    }
+    h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(38px, 7vw, 62px);
+      line-height: 1.05; letter-spacing: -0.03em;
+      color: var(--text); text-align: center;
+      margin-bottom: 14px;
+      animation: fadeUp 0.6s ease both;
+    }
+    h1 span { color: var(--accent); }
+    .subtitle {
+      color: var(--dimmed); font-size: 15px; font-weight: 300;
+      max-width: 400px; text-align: center; line-height: 1.65;
+      margin-bottom: 48px;
+      animation: fadeUp 0.7s ease both;
+    }
+
+    /* ── CARD ── */
+    .card {
+      width: 100%; max-width: 640px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 28px;
+      animation: fadeUp 0.8s ease both;
+    }
+
+    /* ── API KEY INPUT ── */
+    .api-row {
+      display: flex; gap: 10px; margin-bottom: 18px; align-items: center;
+    }
+    .api-row label {
+      font-size: 11px; font-family: 'Space Mono', monospace;
+      letter-spacing: 0.1em; color: var(--muted);
+      text-transform: uppercase; white-space: nowrap;
+    }
+    .api-row input {
+      flex: 1; background: #0a0c18; border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 13px;
+      color: var(--text); font-size: 13px;
+      font-family: 'Space Mono', monospace;
+      transition: border-color 0.2s;
+    }
+    .api-row input:focus { outline: none; border-color: var(--accent); }
+    .api-row input::placeholder { color: var(--muted); }
+
+    /* ── TEXTAREA ── */
+    .textarea-wrap { position: relative; }
+    textarea {
+      width: 100%; min-height: 130px;
+      background: #0a0c18; border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+      color: var(--text); font-size: 15px;
+      font-family: 'Outfit', sans-serif; line-height: 1.6;
+      resize: vertical; transition: border-color 0.2s;
+    }
+    textarea:focus { outline: none; border-color: #5b73ff66; }
+    textarea::placeholder { color: var(--muted); }
+    .char-count {
+      position: absolute; bottom: 10px; right: 14px;
+      font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted);
+      pointer-events: none;
+    }
+
+    /* ── EXAMPLES ── */
+    .examples-label {
+      font-size: 10px; font-family: 'Space Mono', monospace;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--muted); margin: 14px 0 8px;
+    }
+    .examples { display: flex; flex-wrap: wrap; gap: 7px; }
+    .ex-btn {
+      padding: 5px 13px; border-radius: 8px; font-size: 12px;
+      background: #0e1020; border: 1px solid var(--border);
+      color: var(--dimmed); cursor: pointer; font-family: 'Outfit', sans-serif;
+      transition: all 0.18s;
+    }
+    .ex-btn:hover {
+      background: #5b73ff18; border-color: #5b73ff44; color: #9aabff;
+    }
+
+    /* ── BUTTON ── */
+    .analyze-btn {
+      width: 100%; margin-top: 18px; padding: 14px;
+      border-radius: 12px; border: none; cursor: pointer;
+      font-family: 'Outfit', sans-serif; font-size: 15px;
+      font-weight: 600; letter-spacing: 0.02em;
+      transition: all 0.2s;
+    }
+    .analyze-btn:not(:disabled) {
+      background: linear-gradient(135deg, #4a62ee, #3a50d0);
+      color: #fff;
+      box-shadow: 0 4px 28px #4a62ee50;
+    }
+    .analyze-btn:not(:disabled):hover {
+      box-shadow: 0 6px 36px #4a62ee70;
+      transform: translateY(-1px);
+    }
+    .analyze-btn:disabled {
+      background: #13162a; color: var(--muted); cursor: not-allowed;
+    }
+
+    /* ── SPINNER ── */
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid #3040a0; border-top-color: #8090e0;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 8px;
+    }
+
+    /* ── ERROR ── */
+    .error-box {
+      margin-top: 16px; padding: 12px 16px; border-radius: 10px;
+      background: #f4516a16; border: 1px solid #f4516a33;
+      color: #f4516a; font-size: 14px; line-height: 1.5;
+    }
+
+    /* ── RESULT CARD ── */
+    .result {
+      margin-top: 26px; border-radius: 16px; padding: 26px;
+      border: 1px solid var(--border);
+      animation: fadeUp 0.45s ease both;
+    }
+    .result.positive { border-color: #1fd8a030; background: #1fd8a00a; box-shadow: 0 0 40px #1fd8a018; }
+    .result.negative { border-color: #f4516a30; background: #f4516a0a; box-shadow: 0 0 40px #f4516a18; }
+    .result.neutral  { border-color: #f5b73130; background: #f5b7310a; box-shadow: 0 0 40px #f5b73118; }
+
+    .result-header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+    .result-icon {
+      width: 54px; height: 54px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; border: 1px solid;
+    }
+    .positive .result-icon { background: #1fd8a018; border-color: #1fd8a044; color: var(--pos); }
+    .negative .result-icon { background: #f4516a18; border-color: #f4516a44; color: var(--neg); }
+    .neutral  .result-icon { background: #f5b73118; border-color: #f5b73144; color: var(--neu); }
+
+    .result-label-small {
+      font-family: 'Space Mono', monospace; font-size: 10px;
+      letter-spacing: 0.14em; color: var(--muted); margin-bottom: 4px;
+    }
+    .result-label-big {
+      font-family: 'Playfair Display', serif;
+      font-size: 28px; letter-spacing: -0.02em;
+    }
+    .positive .result-label-big { color: var(--pos); }
+    .negative .result-label-big { color: var(--neg); }
+    .neutral  .result-label-big { color: var(--neu); }
+
+    /* ── SCORE BARS ── */
+    .bar-wrap { margin-bottom: 13px; }
+    .bar-meta { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .bar-name {
+      font-family: 'Space Mono', monospace; font-size: 11px;
+      letter-spacing: 0.07em; text-transform: uppercase; color: var(--dimmed);
+    }
+    .bar-pct {
+      font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700;
+    }
+    .bar-track {
+      height: 6px; background: #ffffff08; border-radius: 99px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 99px;
+      width: 0; transition: width 0.9s cubic-bezier(0.22,1,0.36,1);
+    }
+
+    /* ── EXPLANATION ── */
+    .explanation {
+      margin-top: 20px; padding: 15px 16px; border-radius: 10px;
+      background: #ffffff04; border-left: 3px solid;
+    }
+    .positive .explanation { border-color: #1fd8a050; }
+    .negative .explanation { border-color: #f4516a50; }
+    .neutral  .explanation { border-color: #f5b73150; }
+    .explanation-label {
+      font-family: 'Space Mono', monospace; font-size: 10px;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 6px;
+    }
+    .explanation p { font-size: 14px; color: #9098b8; line-height: 1.65; }
+
+    /* ── KEYWORDS ── */
+    .keywords { margin-top: 16px; }
+    .keywords-label {
+      font-family: 'Space Mono', monospace; font-size: 10px;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 9px;
+    }
+    .kw-list { display: flex; flex-wrap: wrap; gap: 7px; }
+    .kw {
+      padding: 4px 12px; border-radius: 99px;
+      font-family: 'Space Mono', monospace; font-size: 11px;
+      border: 1px solid;
+    }
+    .positive .kw { background: #1fd8a014; border-color: #1fd8a033; color: var(--pos); }
+    .negative .kw { background: #f4516a14; border-color: #f4516a33; color: var(--neg); }
+    .neutral  .kw { background: #f5b73114; border-color: #f5b73133; color: var(--neu); }
+
+    /* ── HISTORY ── */
+    .history-section { width: 100%; max-width: 640px; margin-top: 36px; }
+    .history-title {
+      font-family: 'Space Mono', monospace; font-size: 10px;
+      letter-spacing: 0.15em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 12px;
+    }
+    .history-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 8px;
+      display: flex; align-items: center; gap: 14px;
+      animation: fadeUp 0.3s ease both;
+    }
+    .hist-dot {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+    }
+    .hist-text {
+      flex: 1; font-size: 13px; color: var(--dimmed);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .hist-badge {
+      font-family: 'Space Mono', monospace; font-size: 10px;
+      padding: 3px 10px; border-radius: 99px; border: 1px solid; flex-shrink: 0;
+    }
+    .hist-pos { background: #1fd8a014; border-color: #1fd8a033; color: var(--pos); }
+    .hist-neg { background: #f4516a14; border-color: #f4516a33; color: var(--neg); }
+    .hist-neu { background: #f5b73114; border-color: #f5b73133; color: var(--neu); }
+
+    /* ── FOOTER ── */
+    footer {
+      margin-top: 52px; font-family: 'Space Mono', monospace;
+      font-size: 10px; color: #1e2235; letter-spacing: 0.12em;
+      text-align: center;
+    }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse {
+      0%,100% { opacity: 1; } 50% { opacity: 0.35; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div class="badge"><span class="badge-dot"></span>NLP · AI-POWERED · LIVE</div>
+  <h1>Sentiment<br/><span>Analysis</span></h1>
+  <p class="subtitle">Type anything — a review, tweet, email, or feedback — and get a real-time emotional breakdown powered by Claude AI.</p>
+
+  <!-- MAIN CARD -->
+  <div class="card">
+
+    <!-- API KEY -->
+    <div class="api-row">
+      <label>API Key</label>
+      <input type="password" id="apiKey" placeholder="sk-ant-api03-..." />
+    </div>
+
+    <!-- TEXT INPUT -->
+    <div class="textarea-wrap">
+      <textarea id="inputText" placeholder="Enter any text here… product review, social media post, customer complaint, news headline, anything."></textarea>
+      <span class="char-count" id="charCount">0</span>
+    </div>
+
+    <!-- EXAMPLE BUTTONS -->
+    <div class="examples-label">Quick examples</div>
+    <div class="examples" id="examples"></div>
+
+    <!-- ANALYZE BUTTON -->
+    <button class="analyze-btn" id="analyzeBtn" disabled onclick="analyze()">
+      Analyze Sentiment →
+    </button>
+
+    <!-- ERROR -->
+    <div class="error-box" id="errorBox" style="display:none"></div>
+
+    <!-- RESULT -->
+    <div id="resultArea"></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="history-section" id="historySection" style="display:none">
+    <div class="history-title">Recent Analyses</div>
+    <div id="historyList"></div>
+  </div>
+
+  <footer>PROJECT 01 · SENTIMENT ANALYSIS · NLP</footer>
+
+<script>
+  // ── EXAMPLES ──────────────────────────────────────────────────
+  const EXAMPLES = [
+    "The product is absolutely amazing! Exceeded every expectation I had.",
+    "Worst service I've ever experienced. Complete waste of money.",
+    "Package arrived on time. Item matches the description.",
+    "I'm so disappointed — it broke after just two days of light use.",
+    "Honestly pretty average. Nothing special but gets the job done.",
+    "The staff were incredibly warm and helpful. 10/10 would recommend!",
+  ];
+
+  const examplesEl = document.getElementById("examples");
+  EXAMPLES.forEach((ex, i) => {
+    const btn = document.createElement("button");
+    btn.className = "ex-btn";
+    btn.textContent = `#${i+1}`;
+    btn.title = ex;
+    btn.onclick = () => {
+      document.getElementById("inputText").value = ex;
+      document.getElementById("charCount").textContent = ex.length;
+      updateBtn();
+      document.getElementById("resultArea").innerHTML = "";
+      document.getElementById("errorBox").style.display = "none";
+    };
+    examplesEl.appendChild(btn);
+  });
+
+  // ── CHAR COUNT & BTN STATE ─────────────────────────────────────
+  const inputEl  = document.getElementById("inputText");
+  const apiKeyEl = document.getElementById("apiKey");
+  const btn      = document.getElementById("analyzeBtn");
+
+  function updateBtn() {
+    const hasText   = inputEl.value.trim().length > 0;
+    const hasKey    = apiKeyEl.value.trim().length > 10;
+    btn.disabled    = !(hasText && hasKey);
+  }
+
+  inputEl.addEventListener("input", () => {
+    document.getElementById("charCount").textContent = inputEl.value.length;
+    updateBtn();
+  });
+  apiKeyEl.addEventListener("input", updateBtn);
+
+  // ── HISTORY ───────────────────────────────────────────────────
+  let history = [];
+
+  function addHistory(text, sentiment) {
+    history.unshift({ text, sentiment });
+    if (history.length > 5) history.pop();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const sec  = document.getElementById("historySection");
+    const list = document.getElementById("historyList");
+    if (history.length === 0) { sec.style.display = "none"; return; }
+    sec.style.display = "block";
+    list.innerHTML = "";
+    history.forEach(h => {
+      const colors = { positive: "#1fd8a0", negative: "#f4516a", neutral: "#f5b731" };
+      const cls    = { positive: "hist-pos", negative: "hist-neg", neutral: "hist-neu" };
+      const div = document.createElement("div");
+      div.className = "history-item";
+      div.innerHTML = `
+        <span class="hist-dot" style="background:${colors[h.sentiment]}"></span>
+        <span class="hist-text">${h.text.substring(0, 80)}${h.text.length > 80 ? "…" : ""}</span>
+        <span class="hist-badge ${cls[h.sentiment]}">${h.sentiment.toUpperCase()}</span>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  // ── RENDER RESULT ─────────────────────────────────────────────
+  function renderResult(data) {
+    const icons   = { positive: "✦", negative: "✗", neutral: "◈" };
+    const labels  = { positive: "POSITIVE", negative: "NEGATIVE", neutral: "NEUTRAL" };
+    const icon    = icons[data.overall]  || "◈";
+    const label   = labels[data.overall] || "NEUTRAL";
+    const s       = data.scores || { positive: 0.33, neutral: 0.34, negative: 0.33 };
+
+    const bars = [
+      { name: "Positive", key: "positive", color: "#1fd8a0" },
+      { name: "Neutral",  key: "neutral",  color: "#f5b731" },
+      { name: "Negative", key: "negative", color: "#f4516a" },
+    ];
+
+    const barsHtml = bars.map(b => `
+      <div class="bar-wrap">
+        <div class="bar-meta">
+          <span class="bar-name">${b.name}</span>
+          <span class="bar-pct" style="color:${b.color}" id="pct-${b.key}">0.0%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="bar-${b.key}" style="background:${b.color}; box-shadow: 0 0 8px ${b.color}80"></div>
+        </div>
+      </div>
+    `).join("");
+
+    const kwHtml = (data.keywords||[]).map(k => `<span class="kw">${k}</span>`).join("");
+
+    document.getElementById("resultArea").innerHTML = `
+      <div class="result ${data.overall}" id="resultCard">
+        <div class="result-header">
+          <div class="result-icon">${icon}</div>
+          <div>
+            <div class="result-label-small">OVERALL SENTIMENT</div>
+            <div class="result-label-big">${label}</div>
+          </div>
+        </div>
+        ${barsHtml}
+        ${data.explanation ? `
+        <div class="explanation">
+          <div class="explanation-label">Analysis</div>
+          <p>${data.explanation}</p>
+        </div>` : ""}
+        ${kwHtml ? `
+        <div class="keywords">
+          <div class="keywords-label">Key Signals</div>
+          <div class="kw-list">${kwHtml}</div>
+        </div>` : ""}
+      </div>
+    `;
+
+    // animate bars after DOM paint
+    requestAnimationFrame(() => {
+      bars.forEach(b => {
+        const pct  = Math.round(Math.max(0, Math.min(1, s[b.key] || 0)) * 1000) / 10;
+        document.getElementById(`bar-${b.key}`).style.width = pct + "%";
+        document.getElementById(`pct-${b.key}`).textContent  = pct.toFixed(1) + "%";
+      });
+    });
+  }
+
+  // ── MAIN ANALYZE FUNCTION ─────────────────────────────────────
+  async function analyze() {
+    const text   = inputEl.value.trim();
+    const apiKey = apiKeyEl.value.trim();
+    if (!text || !apiKey) return;
+
+    // reset
+    document.getElementById("errorBox").style.display = "none";
+    document.getElementById("resultArea").innerHTML   = "";
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Analyzing…';
+
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type":         "application/json",
+          "x-api-key":            apiKey,
+          "anthropic-version":    "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true"
+        },
+        body: JSON.stringify({
+          model:      "claude-sonnet-4-20250514",
+          max_tokens: 512,
+          system: `You are a sentiment analysis engine.
+Analyze the sentiment of the user's text and respond ONLY with a valid JSON object — no markdown fences, no extra words, just raw JSON.
+Format:
+{
+  "overall": "positive" | "negative" | "neutral",
+  "scores": {
+    "positive": <float 0-1>,
+    "neutral":  <float 0-1>,
+    "negative": <float 0-1>
+  },
+  "explanation": "<one clear sentence explaining the sentiment>",
+  "keywords": ["<up to 6 key emotional words or phrases from the text>"]
+}
+The three scores MUST sum to exactly 1.0.`,
+          messages: [{ role: "user", content: text }]
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `API error ${res.status}`);
+      }
+
+      const data = await res.json();
+      const raw  = (data.content || []).map(c => c.text || "").join("").trim();
+      const clean = raw.replace(/^```json|^```|```$/gm, "").trim();
+      const parsed = JSON.parse(clean);
+
+      renderResult(parsed);
+      addHistory(text, parsed.overall);
+
+    } catch (e) {
+      const eb = document.getElementById("errorBox");
+      eb.style.display = "block";
+      eb.textContent = "Error: " + (e.message || "Something went wrong. Check your API key and try again.");
+    } finally {
+      btn.innerHTML = "Analyze Sentiment →";
+      updateBtn();
+    }
+  }
+
+  // allow Enter+Ctrl/Cmd to submit
+  inputEl.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") analyze();
+  });
+</script>
+</body>
+</html>
